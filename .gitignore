@@ -1,0 +1,26 @@
+# Build outputs
+driver_vrmotioncompensation/bin/
+build/
+*.vcxproj.user
+*.pdb
+*.ipdb
+*.iobj
+*.exp
+
+# IDE
+.vs/
+*.sdf
+*.opensdf
+*.suo
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local config
+*.local.*
+
+# Release artifacts staged for upload
+dist/
+release-*.zip
