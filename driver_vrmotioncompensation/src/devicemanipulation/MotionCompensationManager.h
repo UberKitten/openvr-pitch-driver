@@ -6,7 +6,7 @@
 #include "../logging.h"
 #include "Debugger.h"
 
-// BedderFuture-Static: removed <boost/timer/timer.hpp> (auto-link to non-header-only
+// openvr-pitch-driver: removed <boost/timer/timer.hpp> (auto-link to non-header-only
 // libboost_timer; symbol never actually used). chrono includes also pruned — std::chrono
 // is included directly in the .cpp where needed.
 #include <boost/interprocess/windows_shared_memory.hpp>
@@ -112,7 +112,7 @@ namespace vrmotioncompensation
 			
 			bool applyMotionCompensation(vr::DriverPose_t& pose);
 
-			// BedderFuture-Static: apply a hardcoded world-space pitch rotation to a pose.
+			// openvr-pitch-driver: apply a hardcoded world-space pitch rotation to a pose.
 			// Used to let bedridden users experience standing/floating VR by rotating the
 			// virtual world 90 degrees relative to gravity. No reference tracker needed.
 			void applyStaticOffset(vr::DriverPose_t& pose);

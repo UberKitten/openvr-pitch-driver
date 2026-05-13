@@ -2,7 +2,7 @@
 
 #include <openvr_driver.h>
 
-// BedderFuture-Static: replaced boost::chrono with std::chrono (same API, header-only,
+// openvr-pitch-driver: replaced boost::chrono with std::chrono (same API, header-only,
 // no autolink). boost/timer/timer.hpp removed — symbol never used.
 
 #include <chrono>

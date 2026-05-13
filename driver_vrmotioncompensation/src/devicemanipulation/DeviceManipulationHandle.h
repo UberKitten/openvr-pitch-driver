@@ -27,7 +27,7 @@ namespace vrmotioncompensation
 			vr::ETrackedDeviceClass m_eDeviceClass = vr::TrackedDeviceClass_Invalid;
 			uint32_t m_openvrId = vr::k_unTrackedDeviceIndexInvalid;
 			std::string m_serialNumber;
-			// BedderFuture-Static: log the first pose update from each device so we can
+			// openvr-pitch-driver: log the first pose update from each device so we can
 			// see what (and when) third-party drivers like Revive register pose-emitting
 			// devices. Atomic + fetch_or pattern so we never log twice from racing threads.
 			std::atomic_flag m_firstPoseLogged = ATOMIC_FLAG_INIT;

@@ -56,11 +56,29 @@ While SteamVR is running, the following keyboard shortcuts adjust the angle:
 | **F10** | Reset to -90° (full supine default) |
 | **F11** | Toggle rotation off (0°) and back to your last setting |
 
-The current angle persists to `C:\Users\Public\ovrmc-static-pitch.txt` after every
-change. SteamVR restarts pick up your last value automatically.
+The current angle persists to `%LOCALAPPDATA%\openvr-pitch-driver\pitch.txt`
+(typically `C:\Users\<you>\AppData\Local\openvr-pitch-driver\pitch.txt`)
+after every change. SteamVR restarts pick up your last value automatically.
 
 For a typical neck-pillow setup, around **-60° to -70°** is comfortable. Start at
 the default and use F7 to dial in.
+
+### Disabling the hotkeys
+
+If you'd rather the driver not capture F6-F11 globally — e.g., the keys
+conflict with another app, or you just don't want any keyboard interception —
+create an empty file at `%LOCALAPPDATA%\openvr-pitch-driver\disable-hotkeys`.
+From PowerShell:
+
+```powershell
+New-Item -ItemType File -Path "$env:LOCALAPPDATA\openvr-pitch-driver\disable-hotkeys"
+```
+
+Restart SteamVR. The driver still applies the rotation, but no hotkeys are
+registered. Change the angle by hand-editing `pitch.txt` (plain text, just a
+number in degrees) and restarting SteamVR.
+
+Delete the `disable-hotkeys` file to re-enable.
 
 ## Requirements
 
@@ -90,7 +108,7 @@ Check the driver log:
 
 Lines like `Hotkey registration FAILED for F6 (-5 deg) (Win32 err 1409)` indicate
 another app holds that key. Resolve the conflict by reconfiguring the other
-app, or edit the file `C:\Users\Public\ovrmc-static-pitch.txt` directly
+app, or hand-edit `%LOCALAPPDATA%\openvr-pitch-driver\pitch.txt` directly
 (plain text, just a number in degrees) and restart SteamVR.
 
 ## Known limitations

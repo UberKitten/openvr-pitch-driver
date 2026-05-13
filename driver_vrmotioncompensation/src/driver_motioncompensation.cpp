@@ -5,7 +5,7 @@
 #define HMD_DLL_EXPORT extern "C" __declspec( dllexport )
 
 
-// BedderFuture-Static: previously, ServerDriver/WatchdogProvider were global instances
+// openvr-pitch-driver: previously, ServerDriver/WatchdogProvider were global instances
 // constructed at static-init time. ServerDriver's ctor creates a Boost.Interprocess named
 // shared memory ("OVRMC_MMFv1"), and if that throws while the loader lock is held
 // (DLL_PROCESS_ATTACH), the DLL fails with ERROR_DLL_INIT_FAILED (1114) and SteamVR
@@ -15,7 +15,7 @@
 HMD_DLL_EXPORT void* HmdDriverFactory(const char* pInterfaceName, int* pReturnCode)
 {
 	LOG(TRACE) << "HmdDriverFactory( " << pInterfaceName << " )";
-	// BedderFuture-Static: lazy-construct each provider INDEPENDENTLY. Previously both
+	// openvr-pitch-driver: lazy-construct each provider INDEPENDENTLY. Previously both
 	// statics were declared together, so any caller (including steam.exe's hardware
 	// probe and vrwatchdog) would co-construct ServerDriver — starting a hotkey
 	// thread inside long-lived processes that own F6-F11 across SteamVR restarts.

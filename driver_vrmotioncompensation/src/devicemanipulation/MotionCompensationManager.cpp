@@ -14,7 +14,7 @@
 #include <boost/math/constants/constants.hpp>
 #include <boost/interprocess/shared_memory_object.hpp>
 
-// BedderFuture-Static: world-pitch hotkeys (native, no external scripts needed).
+// openvr-pitch-driver: world-pitch hotkeys (native, no external scripts needed).
 //
 // In OpenVR (+Y up, -Z forward), rotating world by -90 around X maps real ceiling (+Y)
 // to virtual forward (-Z): exactly what we want for lying flat looking at ceiling.
@@ -30,9 +30,15 @@
 //
 // RegisterHotKey ties hotkeys to the thread that registered them; when the driver
 // is unloaded (vrserver exit) the thread dies and the OS automatically releases the
-// hotkeys, so they only steal F1-F5 from other apps while SteamVR is actively running.
+// hotkeys, so they only steal F6-F11 from other apps while SteamVR is actively running.
+//
+// Persistence: current pitch is saved to %LOCALAPPDATA%\openvr-pitch-driver\pitch.txt
+// after every hotkey change and restored on driver init.
+//
+// Hotkey opt-out: if %LOCALAPPDATA%\openvr-pitch-driver\disable-hotkeys exists, the
+// driver does not register any global hotkeys. Edit pitch.txt directly to change angle.
 #define STATIC_PITCH_DEG_DEFAULT -90.0
-#define STATIC_PITCH_STATE_FILE "C:\\Users\\Public\\ovrmc-static-pitch.txt"
+#define LEGACY_PITCH_STATE_FILE "C:\\Users\\Public\\ovrmc-static-pitch.txt"
 
 namespace {
 	std::atomic<double> g_targetPitchDeg{ STATIC_PITCH_DEG_DEFAULT };
@@ -40,29 +46,88 @@ namespace {
 	std::once_flag g_hotkeyThreadOnce;
 	std::once_flag g_statsThreadOnce;
 
-	// Load the persisted pitch from disk. Returns the default if the file is missing
-	// or malformed. Called once at driver init.
-	double loadPitchFromFile() {
-		std::ifstream f(STATIC_PITCH_STATE_FILE);
-		double v;
-		if (f && (f >> v)) {
-			if (v > 180.0) v = 180.0;
-			if (v < -180.0) v = -180.0;
-			return v;
+	// Read an env var via the SDL-safe variant (_dupenv_s) and return it as a
+	// std::string. Empty string if unset. Caller does NOT need to free.
+	std::string envSafe(const char* name) {
+		char* buf = nullptr;
+		size_t len = 0;
+		if (_dupenv_s(&buf, &len, name) != 0 || buf == nullptr) return "";
+		std::string val(buf);
+		free(buf);
+		return val;
+	}
+
+	// Resolve %LOCALAPPDATA%\openvr-pitch-driver, creating the directory if needed.
+	// Returns empty string only if the environment is broken (no LOCALAPPDATA + no
+	// USERPROFILE). Standard Windows app-config convention.
+	std::string getConfigDir() {
+		std::string base = envSafe("LOCALAPPDATA");
+		if (base.empty()) {
+			std::string up = envSafe("USERPROFILE");
+			if (up.empty()) return "";
+			base = up + "\\AppData\\Local";
 		}
-		return STATIC_PITCH_DEG_DEFAULT;
+		std::string dir = base + "\\openvr-pitch-driver";
+		CreateDirectoryA(dir.c_str(), NULL);  // no-op if exists
+		return dir;
+	}
+
+	std::string getPitchFilePath() {
+		std::string dir = getConfigDir();
+		if (dir.empty()) return "";
+		return dir + "\\pitch.txt";
+	}
+
+	// Marker file: if it exists, the driver does not register global hotkeys.
+	// Lets users opt out of F6-F11 capture without rebuilding.
+	bool hotkeysDisabledByUser() {
+		std::string dir = getConfigDir();
+		if (dir.empty()) return false;
+		std::string flag = dir + "\\disable-hotkeys";
+		DWORD attr = GetFileAttributesA(flag.c_str());
+		return attr != INVALID_FILE_ATTRIBUTES;
 	}
 
 	// Persist the current pitch to disk. Atomic write via temp + MoveFileEx so the
 	// driver never reads a partially-written file on subsequent loads.
 	void savePitchToFile(double deg) {
-		std::string tmpPath = std::string(STATIC_PITCH_STATE_FILE) + ".tmp";
+		std::string path = getPitchFilePath();
+		if (path.empty()) return;
+		std::string tmpPath = path + ".tmp";
 		{
 			std::ofstream f(tmpPath);
 			if (!f) return;
 			f << deg << "\n";
 		}
-		MoveFileExA(tmpPath.c_str(), STATIC_PITCH_STATE_FILE, MOVEFILE_REPLACE_EXISTING);
+		MoveFileExA(tmpPath.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+	}
+
+	// Load the persisted pitch from disk. Returns the default if the file is missing
+	// or malformed. Also handles one-time migration from the legacy Public-folder
+	// path used by older builds.
+	double loadPitchFromFile() {
+		std::string path = getPitchFilePath();
+		if (!path.empty()) {
+			std::ifstream f(path);
+			double v;
+			if (f && (f >> v)) {
+				if (v > 180.0) v = 180.0;
+				if (v < -180.0) v = -180.0;
+				return v;
+			}
+		}
+		// Migrate from legacy Public-folder location (older builds wrote here).
+		std::ifstream legacy(LEGACY_PITCH_STATE_FILE);
+		double v;
+		if (legacy && (legacy >> v)) {
+			if (v > 180.0) v = 180.0;
+			if (v < -180.0) v = -180.0;
+			LOG(INFO) << "Migrating pitch from legacy " << LEGACY_PITCH_STATE_FILE
+				<< " -> " << path;
+			savePitchToFile(v);
+			return v;
+		}
+		return STATIC_PITCH_DEG_DEFAULT;
 	}
 
 	// Per-driver-process pose-call counter. Atomic increment from any thread that
@@ -129,7 +194,7 @@ namespace {
 		}
 	}
 
-	// BedderFuture-Static: only hosts hotkey/stats threads when running inside
+	// openvr-pitch-driver: only host hotkey/stats threads when running inside
 	// vrserver.exe. Steam.exe and vrwatchdog.exe also load this DLL to query driver
 	// status, and they're long-lived processes — a hotkey thread started there would
 	// own the F-keys forever, blocking the real vrserver-hosted driver from ever
@@ -151,6 +216,12 @@ namespace {
 		std::call_once(g_hotkeyThreadOnce, []() {
 			if (!isInVrServerProcess()) {
 				LOG(INFO) << "Skipping hotkey thread (host process is not vrserver.exe)";
+				return;
+			}
+			if (hotkeysDisabledByUser()) {
+				LOG(INFO) << "Hotkey thread disabled by user: "
+					<< getConfigDir() << "\\disable-hotkeys exists. "
+					<< "Edit pitch.txt directly to change angle.";
 				return;
 			}
 			std::thread t(hotkeyThreadProc);
@@ -197,7 +268,7 @@ namespace vrmotioncompensation
 	{
 		MotionCompensationManager::MotionCompensationManager(ServerDriver* parent) : m_parent(parent)
 		{
-			// BedderFuture-Static: restore last-used pitch from disk before the hotkey
+			// openvr-pitch-driver: restore last-used pitch from disk before the hotkey
 			// thread starts (so any F-keys pressed immediately after startup operate
 			// on the correct base value).
 			double savedDeg = loadPitchFromFile();
@@ -205,13 +276,13 @@ namespace vrmotioncompensation
 			if (savedDeg != 0.0) {
 				g_lastNonZeroPitch.store(savedDeg, std::memory_order_relaxed);
 			}
-			LOG(INFO) << "Restored pitch from " << STATIC_PITCH_STATE_FILE << ": " << savedDeg << " deg";
+			LOG(INFO) << "Restored pitch: " << savedDeg << " deg (from " << getPitchFilePath() << ")";
 
-			// BedderFuture-Static: launch the global F-key listener thread on first construction.
+			// openvr-pitch-driver: launch the global F-key listener thread (no-op if disabled by user).
 			startHotkeyThreadOnce();
 			startStatsThreadOnce();
 
-			// BedderFuture-Static: broadened catch to swallow any exception (boost or
+			// openvr-pitch-driver: broadened catch to swallow any exception (boost or
 			// otherwise — incl. SEH-mapped exceptions on /EHa). The static-offset hack
 			// doesn't need the IPC shared memory at all, so failure here is non-fatal:
 			// the driver still applies the rotation just fine.
@@ -540,7 +611,7 @@ namespace vrmotioncompensation
 			return true;
 		}
 
-		// BedderFuture-Static: unconditional world-space rotation.
+		// openvr-pitch-driver: unconditional world-space rotation.
 		// Left-multiplies qWorldFromDriverRotation by a fixed pitch quaternion R, and
 		// rotates vecWorldFromDriverTranslation by R. Everything in driver-space
 		// (vecPosition, qRotation, velocities, accelerations) is preserved, so the

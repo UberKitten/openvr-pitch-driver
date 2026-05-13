@@ -30,7 +30,7 @@ namespace vrmotioncompensation
 
 		bool DeviceManipulationHandle::handlePoseUpdate(uint32_t& unWhichDevice, vr::DriverPose_t& newPose, uint32_t unPoseStructSize)
 		{
-			// BedderFuture-Static: apply hardcoded world rotation to every tracked
+			// openvr-pitch-driver: apply hardcoded world rotation to every tracked
 			// device pose (HMD, controllers, vive trackers). Skip lighthouses
 			// (TrackingReference) — they don't go through this path normally, but be safe.
 			// This intentionally bypasses OVRMC's original tracker-driven mode logic so

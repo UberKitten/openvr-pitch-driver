@@ -221,15 +221,38 @@ have the user reconfigure the conflicting app.
 
 ## Persistence
 
-The current pitch is written to `C:\Users\Public\ovrmc-static-pitch.txt` on
-every hotkey change (atomic write via tempfile + `MoveFileExA` with
-`MOVEFILE_REPLACE_EXISTING`). Loaded at `MotionCompensationManager` ctor.
+The current pitch is written to `%LOCALAPPDATA%\openvr-pitch-driver\pitch.txt`
+(typically `C:\Users\<you>\AppData\Local\openvr-pitch-driver\pitch.txt`) on
+every hotkey change. Atomic write via tempfile + `MoveFileExA` with
+`MOVEFILE_REPLACE_EXISTING`. Loaded at `MotionCompensationManager` ctor.
 
-`C:\Users\Public\` is universally readable/writable — works regardless of
-which user vrserver runs as (`lab\a` vs `m` etc. on domain-joined boxes).
+Path resolution: `_dupenv_s("LOCALAPPDATA")` with a fallback to
+`%USERPROFILE%\AppData\Local`. Directory auto-created on first save.
 
-Users can manually edit the file to set an exact value. The driver picks it
-up on next startup.
+**Legacy migration**: older builds wrote to `C:\Users\Public\ovrmc-static-pitch.txt`.
+`loadPitchFromFile()` checks the legacy path if the new one is missing and
+migrates the value via `savePitchToFile()`. Driver log records this on the
+session it happens. Old Public file is left in place — users can delete
+manually.
+
+Users can hand-edit the new file to set an exact value (especially useful
+when hotkeys are disabled — see next section).
+
+## Hotkey opt-out
+
+Some users may not want F6-F11 captured globally while SteamVR is running.
+Toggle off by creating an empty marker file:
+
+```powershell
+New-Item -ItemType File -Path "$env:LOCALAPPDATA\openvr-pitch-driver\disable-hotkeys"
+```
+
+`startHotkeyThreadOnce()` checks `hotkeysDisabledByUser()` before spawning the
+listener thread. To re-enable, delete the file. Takes effect on next SteamVR
+restart.
+
+When disabled, change the pitch by hand-editing pitch.txt and restarting
+SteamVR — the driver doesn't live-reload the file.
 
 ## Diagnostic logging
 
