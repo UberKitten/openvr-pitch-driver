@@ -229,14 +229,8 @@ every hotkey change. Atomic write via tempfile + `MoveFileExA` with
 Path resolution: `_dupenv_s("LOCALAPPDATA")` with a fallback to
 `%USERPROFILE%\AppData\Local`. Directory auto-created on first save.
 
-**Legacy migration**: older builds wrote to `C:\Users\Public\ovrmc-static-pitch.txt`.
-`loadPitchFromFile()` checks the legacy path if the new one is missing and
-migrates the value via `savePitchToFile()`. Driver log records this on the
-session it happens. Old Public file is left in place — users can delete
-manually.
-
-Users can hand-edit the new file to set an exact value (especially useful
-when hotkeys are disabled — see next section).
+Users can hand-edit the file to set an exact value (especially useful when
+hotkeys are disabled — see next section).
 
 ## Hotkey opt-out
 

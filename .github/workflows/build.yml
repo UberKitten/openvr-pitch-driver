@@ -1,0 +1,82 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      # Boost 1.80 headers are required at C:\local\boost_1_80_0\. We only use
+      # header-only components, so no compiled libs needed — but the include
+      # directory has to exist where the .vcxproj expects.
+      - name: Cache Boost 1.80
+        id: cache-boost
+        uses: actions/cache@v4
+        with:
+          path: C:\local\boost_1_80_0
+          key: boost-1.80.0-headers-v1
+
+      - name: Download Boost 1.80 (cache miss)
+        if: steps.cache-boost.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $url = "https://archives.boost.io/release/1.80.0/source/boost_1_80_0.zip"
+          New-Item -ItemType Directory -Force -Path C:\local | Out-Null
+          Write-Host "Downloading $url..."
+          Invoke-WebRequest -Uri $url -OutFile C:\local\boost_1_80_0.zip -UseBasicParsing
+          Write-Host "Extracting..."
+          Expand-Archive -Path C:\local\boost_1_80_0.zip -DestinationPath C:\local\ -Force
+          Remove-Item C:\local\boost_1_80_0.zip
+
+      - name: Build driver DLL
+        shell: pwsh
+        run: |
+          msbuild driver_vrmotioncompensation\driver_vrmotioncompensation.vcxproj `
+            /p:Configuration=Release /p:Platform=x64 `
+            /p:SolutionDir=${{ github.workspace }}\ /m /v:minimal /nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item driver_vrmotioncompensation\bin\x64\driver_00vrmotioncompensation.dll |
+            Select-Object FullName, Length, LastWriteTime
+
+      - name: Upload DLL artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: driver_00vrmotioncompensation
+          path: driver_vrmotioncompensation/bin/x64/driver_00vrmotioncompensation.dll
+          if-no-files-found: error
+
+      # On a release tag (v1.0, etc.), bundle the DLL + install scripts + README
+      # into a zip and attach to the GitHub Release.
+      - name: Stage release zip
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $stage = "dist\openvr-pitch-driver-${{ github.ref_name }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item driver_vrmotioncompensation\bin\x64\driver_00vrmotioncompensation.dll $stage\
+          Copy-Item scripts\install.ps1   $stage\
+          Copy-Item scripts\install.cmd   $stage\
+          Copy-Item scripts\uninstall.ps1 $stage\
+          Copy-Item scripts\uninstall.cmd $stage\
+          Copy-Item README.md  $stage\README.md
+          Copy-Item LICENSE    $stage\LICENSE
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist\openvr-pitch-driver-${{ github.ref_name }}.zip"
+          Get-Item "dist\openvr-pitch-driver-${{ github.ref_name }}.zip"
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/openvr-pitch-driver-*.zip
+          fail_on_unmatched_files: true

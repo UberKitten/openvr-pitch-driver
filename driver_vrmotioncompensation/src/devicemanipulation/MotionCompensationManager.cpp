@@ -38,7 +38,6 @@
 // Hotkey opt-out: if %LOCALAPPDATA%\openvr-pitch-driver\disable-hotkeys exists, the
 // driver does not register any global hotkeys. Edit pitch.txt directly to change angle.
 #define STATIC_PITCH_DEG_DEFAULT -90.0
-#define LEGACY_PITCH_STATE_FILE "C:\\Users\\Public\\ovrmc-static-pitch.txt"
 
 namespace {
 	std::atomic<double> g_targetPitchDeg{ STATIC_PITCH_DEG_DEFAULT };
@@ -103,28 +102,15 @@ namespace {
 	}
 
 	// Load the persisted pitch from disk. Returns the default if the file is missing
-	// or malformed. Also handles one-time migration from the legacy Public-folder
-	// path used by older builds.
+	// or malformed.
 	double loadPitchFromFile() {
 		std::string path = getPitchFilePath();
-		if (!path.empty()) {
-			std::ifstream f(path);
-			double v;
-			if (f && (f >> v)) {
-				if (v > 180.0) v = 180.0;
-				if (v < -180.0) v = -180.0;
-				return v;
-			}
-		}
-		// Migrate from legacy Public-folder location (older builds wrote here).
-		std::ifstream legacy(LEGACY_PITCH_STATE_FILE);
+		if (path.empty()) return STATIC_PITCH_DEG_DEFAULT;
+		std::ifstream f(path);
 		double v;
-		if (legacy && (legacy >> v)) {
+		if (f && (f >> v)) {
 			if (v > 180.0) v = 180.0;
 			if (v < -180.0) v = -180.0;
-			LOG(INFO) << "Migrating pitch from legacy " << LEGACY_PITCH_STATE_FILE
-				<< " -> " << path;
-			savePitchToFile(v);
 			return v;
 		}
 		return STATIC_PITCH_DEG_DEFAULT;
