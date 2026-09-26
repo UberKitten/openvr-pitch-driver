@@ -1,8 +1,7 @@
-# openvr-pitch-driver — CLAUDE.md
+# openvr-pitch-driver — AGENTS.md
 
-Project-specific context for Claude Code (and humans) working on this driver.
-Captured during the original implementation session — read this before making
-non-trivial changes.
+Project-specific context for contributors and coding agents working on this
+driver. Read this before making non-trivial changes.
 
 ## What this is
 

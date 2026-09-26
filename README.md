@@ -129,7 +129,7 @@ app, or hand-edit `%LOCALAPPDATA%\openvr-pitch-driver\pitch.txt` directly
 
 ## Building from source
 
-See `CLAUDE.md` for full developer notes. Short version:
+See `AGENTS.md` for full developer notes. Short version:
 
 ```powershell
 # Prereqs
@@ -150,7 +150,7 @@ For iteration:
   Use this 95% of the time.
 - `scripts\dev-rebuild-restart-deep.ps1` — same plus restart Steam.exe. Needed
   only when you change `HmdDriverFactory` or the thread-startup logic. See
-  CLAUDE.md.
+  `AGENTS.md`.
 
 ## Reporting issues
 

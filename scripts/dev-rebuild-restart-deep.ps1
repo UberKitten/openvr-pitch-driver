@@ -1,7 +1,7 @@
 # Deep variant: also restarts Steam.exe. Needed when our driver gets loaded into the
 # persistent Steam process and can't be cleanly replaced there without killing Steam.
 # Use after changes to HmdDriverFactory, isInVrServerProcess, or thread-startup logic
-# (see CLAUDE.md "When deep restart is required").
+# (see AGENTS.md "When deep restart is required").
 
 $repo = Split-Path -Parent $PSScriptRoot
 $msbuild = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
